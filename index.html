@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tirage au sort de Noël</title>
+<meta name="claude:search" content="Outil de tirage au sort de Noël en famille, à distance : chaque participant ouvre son lien secret personnel et tire deux personnes à qui offrir un cadeau, et chacun en reçoit deux. Une hotte de Noël remplie de boules aux prénoms s'agite puis laisse s'envoler les deux boules tirées. Ambiance sapin, neige qui tombe, rouge et or. Aussi appelé Secret Santa, Père Noël secret ou pioche de cadeaux.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: chaleureux, familial, un peu magique — un soir de réveillon.
+   IDEA: la hotte du Père Noël, pleine de boules de sapin portant les prénoms.
+   PICTURE: une grande hotte en velours rouge qui s'agite ; deux boules s'en échappent.
+   COLOUR and TYPE: vert sapin profond, rouge velours, or des guirlandes, neige ; Mountains of Christmas + Nunito.
+   LAYOUT: titre modeste, hotte à gauche, tirage à droite ; empilé sur téléphone. */
+:root{color-scheme:dark;--bg:#0c3326;--bg2:#06211a;--ink:#fbf7ee;--soft:#cfe0d6;--red:#c8202f;--red2:#8e1220;--gold:#f1c24b;--card:#fffaf0;--cardink:#2a1a12}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 80% at 50% 0%,#14513b 0%,var(--bg) 45%,var(--bg2) 100%) fixed;color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Mountains of Christmas",Georgia,serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<style>
+.top{position:relative;z-index:1;padding:28px max(5vw,16px) 8px;max-width:1240px;margin:auto;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 24px}
+.top h1{font-size:clamp(34px,5vw,52px);color:var(--gold);text-shadow:0 2px 0 var(--red2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:rgba(255,255,255,.08);border:1px solid rgba(241,194,75,.45);border-radius:99px;padding:6px 14px;font-weight:600;font-size:14px;white-space:nowrap}
+.chip b{color:var(--gold)}
+.chipbtn{font:inherit;font-weight:600;font-size:14px;color:var(--ink);cursor:pointer;min-height:36px;display:inline-flex;align-items:center;gap:6px}
+.chipbtn:hover{background:rgba(255,255,255,.16)}
+.chipbtn .car{transition:transform .2s;color:var(--gold)}
+.chipbtn[aria-expanded=true] .car{transform:rotate(180deg)}
+.plist{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px}
+.plist span{background:linear-gradient(180deg,var(--red),var(--red2));border:1px solid rgba(241,194,75,.55);border-radius:99px;padding:4px 14px;font-weight:800;font-size:14px}
+.plist[hidden]{display:none}
+.garland{height:18px;margin:6px auto 0;max-width:1240px;position:relative;z-index:1}
+</style>
+<header class="top">
+  <h1>Le grand tirage de Noël</h1>
+  <div class="chips">
+    <button type="button" class="chip chipbtn" id="pBtn" aria-expanded="false" aria-controls="plist"><b>7</b> participants <span class="car" aria-hidden="true">▾</span></button>
+    <span class="chip"><b>2</b> cadeaux à offrir, <b>2</b> à recevoir</span>
+    <span class="chip">Budget : <b>30-40 €</b> par personne</span>
+  </div>
+  <div class="plist" id="plist" hidden></div>
+</header>
+<svg class="garland" viewBox="0 0 1200 18" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M0 2 Q150 18 300 2 T600 2 T900 2 T1200 2" fill="none" stroke="#2f7a4f" stroke-width="3"/>
+  <g id="bulbs"></g>
+</svg>
+
+<style>
+.main{position:relative;z-index:1;max-width:1240px;margin:auto;padding:16px max(5vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:28px;align-items:start}
+.stage{position:relative;height:min(560px,70vh);min-height:400px}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.panel{display:flex;flex-direction:column;gap:18px}
+.panel h2{font-size:32px;color:var(--ink)}
+.hint{color:var(--soft);margin:4px 0 0;font-size:15px}
+.who{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.who button{min-height:48px;border-radius:14px;border:2px solid rgba(241,194,75,.55);background:linear-gradient(180deg,var(--red),var(--red2));color:#fff;font-weight:800;font-size:16px;padding:8px 12px;box-shadow:0 3px 0 rgba(0,0,0,.35);transition:transform .15s}
+.who button:hover:not(:disabled){transform:translateY(-2px)}
+.who button:disabled{cursor:default}
+.who button.done{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.2);color:var(--soft);box-shadow:none}
+.who button.done::after{content:" ✓";color:var(--gold)}
+.card{background:var(--card);color:var(--cardink);border-radius:18px;padding:20px 22px;box-shadow:0 14px 30px rgba(0,0,0,.35);border-top:8px solid var(--red);position:relative}
+.card[hidden]{display:none}
+.card .lbl{font-size:15px;color:#6b5a4c;margin:0}
+.card .giver{font-family:"Mountains of Christmas",Georgia,serif;font-size:36px;line-height:1.1;color:var(--red2)}
+.gifts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 16px}
+.gift{background:#f4ead6;border-radius:12px;padding:12px;text-align:center;font-weight:800;font-size:20px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.gift svg{width:40px;height:40px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.btn{min-height:44px;border-radius:12px;padding:8px 16px;font-weight:800;border:2px solid var(--gold);background:var(--gold);color:#3a2600}
+.btn.ghost{background:transparent;color:var(--ink)}
+.card .btn.ghost{color:var(--cardink);border-color:#d8c79e}
+.status{font-weight:700;color:var(--gold);min-height:1.5em;margin:0}
+.codeform label{display:block;font-weight:700;margin:10px 0 6px}
+.codeform input{flex:1 1 180px;min-height:48px;font:16px Nunito,sans-serif;border-radius:12px;border:2px solid rgba(241,194,75,.6);background:rgba(255,255,255,.95);color:#2a1a12;padding:8px 14px}
+.fallback{margin-top:18px;font-size:14px;color:var(--soft)}
+.fallback summary{cursor:pointer;min-height:32px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px}
+.fallback .codeform label{font-weight:600;font-size:14px}
+.fallback .codeform input{min-height:44px}
+.sure{background:rgba(241,194,75,.14);border:1px solid rgba(241,194,75,.5);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:15px}
+.sure b{color:var(--gold)}
+.err{color:#ffb3b3;font-weight:700;min-height:1.5em;margin:8px 0 0}
+.btn.big{font-size:19px;padding:12px 26px;min-height:56px}
+.btn:disabled{opacity:.5;cursor:default}
+.card .small{font-size:13px;margin-top:12px}
+[hidden]{display:none!important}
+.links{display:flex;flex-direction:column;gap:8px}
+.lk{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;background:rgba(0,0,0,.22);border:1px solid rgba(241,194,75,.3);border-radius:14px;padding:10px 14px}
+.lk b{font-size:17px}.lk code{color:var(--gold);font-size:14px;overflow-wrap:anywhere}
+.lk .btn{grid-row:span 2;min-height:44px;padding:6px 12px;font-size:14px}
+@media(max-width:760px){.main{grid-template-columns:1fr}.stage{height:420px;min-height:0}}
+</style>
+<main class="main">
+  <div class="stage" id="stage"><canvas id="sack" aria-label="La hotte de Noël avec les boules des prénoms"></canvas></div>
+
+  <section class="panel" id="panel">
+    <div id="vCode">
+      <h2>Ouvre ta hotte</h2>
+      <p class="hint">Pour piocher, ouvre le lien personnel que tu as reçu : il t'amène directement à ton tirage.</p>
+      <details class="fallback" id="fb">
+        <summary>Ton lien ne fonctionne pas ? Saisis ton code</summary>
+        <form id="codeForm" class="codeform">
+          <label for="code">Ton code secret (ex. sapin-1234)</label>
+          <div class="row"><input id="code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="sapin-1234"><button class="btn" type="submit">Ouvrir</button></div>
+        </form>
+      </details>
+      <p class="err" id="err" aria-live="polite"></p>
+    </div>
+
+    <div id="vPerso" hidden>
+      <p class="sure" id="sure"></p>
+      <h2 id="hello"></h2>
+      <p class="hint">Plonge la main dans la hotte : deux boules vont en sortir. Ce sont les deux personnes à qui tu feras un cadeau (entre 30 et 40 € par personne). Chut, c'est secret !</p>
+      <div class="row"><button class="btn big" id="drawBtn">Lancer mon tirage</button></div>
+      <p class="status" id="status" aria-live="polite"></p>
+      <div class="card" id="card" hidden aria-live="polite">
+        <p class="lbl">Cette année,</p>
+        <div class="giver" id="cGiver"></div>
+        <p class="lbl">offre un cadeau à :</p>
+        <div class="gifts" id="cGifts"></div>
+        <div class="row"><button class="btn" id="hideBtn">C'est noté, je cache</button></div>
+        <p class="lbl small">Tu peux revenir sur ce lien quand tu veux : le résultat sera toujours le même.</p>
+      </div>
+    </div>
+
+    <div id="vOrga" hidden>
+      <h2>Espace organisateur</h2>
+      <p class="hint">Envoie à chacun son propre lien (par SMS, WhatsApp ou mail). Chaque lien n'ouvre que le tirage de la personne. Le code est aussi affiché au cas où quelqu'un ouvrirait la page sans le lien.</p>
+      <div class="links" id="links"></div>
+      <p class="status" id="copied" aria-live="polite"></p>
+    </div>
+  </section>
+</main>
+
+<style>
+.recap{position:relative;z-index:1;max-width:1240px;margin:0 auto;padding:0 max(5vw,16px) 56px}
+.recap details{background:rgba(0,0,0,.22);border:1px solid rgba(241,194,75,.3);border-radius:16px;padding:14px 18px}
+.recap summary{cursor:pointer;font-weight:800;min-height:32px;display:flex;align-items:center}
+.recap table{width:100%;border-collapse:collapse;margin:12px 0}
+.recap th,.recap td{text-align:left;padding:8px 6px;border-bottom:1px solid rgba(255,255,255,.12)}
+.recap th{color:var(--gold);font-weight:700;font-size:14px}
+.recap small{color:var(--soft)}
+</style>
+<section class="recap" id="recap" hidden>
+  <details>
+    <summary>Récapitulatif complet (à n'ouvrir qu'en cas de besoin !)</summary>
+    <table><thead><tr><th>Offre</th><th>Cadeau 1</th><th>Cadeau 2</th><th>Reçoit de</th></tr></thead><tbody id="recapBody"></tbody></table>
+    <div class="row"><button class="btn ghost" id="copyBtn">Copier les résultats</button></div>
+    <p><small id="note"></small></p>
+  </details>
+</section>
+
+<script>
+{
+const NAMES=["Harold","Cyprien","Charlotte","Mathilde","Béatrice","Frédéric","Hugo"];
+const COLORS=[["#e23b4a","#8e1220","#fff"],["#f1c24b","#a8761a","#3a2600"],["#2f9e63","#145c37","#fff"],["#3b7fd9","#1c447f","#fff"],["#e8e6ef","#9a97a8","#2a2a35"],["#b04fc9","#5f1f72","#fff"],["#ff8a3d","#b24c0c","#fff"]];
+const BASE=location.protocol==="file:"?"https://VOTRE-LIEN/":location.href.split("#")[0];
+const VAULT={"6a856ea9": "GEMKR1tVD3lWQVgPBUZJQVdZEw0TbEEjp8wAAV9YVFYVT0FGJhgFX1hSXRU+HA==", "5973cce5": "HFALTlVUD3VKSEMOFwtOQ1QPQhECETxQLRkIGw8aExpzpNsEGB0dTlMRZUw=", "45ae276e": "HlYBS1ZFD3ZbUUYJGxsdCUcBFRFEFl9UNEsqF+6cV/OdFx0MS0BFD3hSRFwMGAsMTjhQ", "7dfc985d": "CEMeS1QNEHVSQRsIHA0LDx4YEUFRW1AyTGVHX1wXX0FSIQ9fXVRXFy4c", "3391db2c": "CUcATF8NG3TwnxMRHAcGSBsaExQGR1ROPg90V0deGwkKC0cBGRRwXhMXAgERWVwUbks=", "9fe6878c": "FUcHRV8NEXFA8ccBqs4XRFAVHhJMEUtdRXYRdEtCHAwMCUcBExVxWg8XBQgRWVYVb08=", "277590c1": "GU0bRVNFD3pNXlxAQ1VFHUcXEmMbdRCs3AOqzF9bWxsfQk09BhsKQVYaZE4=", "2043813": "D1AOGwlHW1UcGBcaWlFZHwFDU04+OldlVUVXWlwVWFJDCg8BBBRYGQYPBQ8VKV5BMkwmGAVfXVJWFBQXVhUTDAIKFVgbBw8JFGUbVClDKgYEExlCQENdFBQXVhcVBgcJBFgYBwcMFGUbVClDJA8RCRxBUFIaGhgVBxMRAABIU00eARVlGhhsVjCiwA8RExxOURUUFhpFERwPDENcV0YbFmoUFmMVMgCiwAqmyAdEVxUUFhpZERsGDENWVkcfFmoUFmMVPAcGBkxJQVdPW0JfX10aRkpYWkw4PFkNFlZLRVFQGlBbSRVHKRRfW1tcFAIXL1AjqscEFQdEV1IaGhgVNwsRGwcAD1dwGBcadUFHBhsEB0xfQS4PfEJfWRobVFAjqscEFQdEV1IaaxQXVjEJCBwJDgFZURUCFmMVMgCiwAqmyAdEVxUUFhp6FQYJAAIBBFdwGBcae1lDHBsNDQtHW1V2Fn9NUVcVWFJDIQ8XDhlJFmoUFhp1t9sAHRwMAhAPDhdjFHVWABoIBQoAQ1kNFnRQV0pbGwYVDEw4TVUPckX7n1z03QAICkxfQS4Pd05IRFFSGlBNSUwmCRRfWFhMQl0VKV5BSyYQBhoPDhdjFH5Ft9sFqscXCBYPGBcafllFGx4FSzMYHA=="};
+const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ---------- coffre : chaque code n'ouvre que sa propre enveloppe ---------- */
+function fnv(str){let h=0x811c9dc5;for(const ch of new TextEncoder().encode(str)){h^=ch;h=Math.imul(h,0x01000193)>>>0}return h.toString(16)}
+function openVault(code){
+  code=String(code||"").trim().toLowerCase().replace(/^#/,"");
+  const box=VAULT[fnv(code)];if(!box)return null;
+  const raw=atob(box),key=new TextEncoder().encode(code),out=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i)^key[i%key.length];
+  try{return JSON.parse(new TextDecoder().decode(out))}catch(e){return null}
+}
+
+/* ---------- guirlande ---------- */
+$("bulbs").innerHTML=Array.from({length:24},(_,i)=>`<circle cx="${25+i*50}" cy="${4+9*Math.abs(Math.sin(i*Math.PI/6))}" r="4" fill="${COLORS[i%COLORS.length][0]}"/>`).join("");
+
+const giftSvg=c=>`<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="16" width="30" height="20" rx="3" fill="${c[0]}"/><rect x="3" y="11" width="34" height="8" rx="2" fill="${c[1]}"/><rect x="17" y="11" width="6" height="25" fill="#f1c24b"/><path d="M20 11c-4-8-12-6-9-1 2 2 6 1 9 1zm0 0c4-8 12-6 9-1-2 2-6 1-9 1z" fill="#f1c24b"/></svg>`;
+
+/* ---------- vues ---------- */
+let me=null,busy=false;
+function show(view){["vCode","vPerso","vOrga"].forEach(v=>$(v).hidden=v!==view);$("recap").hidden=view!=="vOrga"}
+function route(){
+  const h=location.hash.slice(1);
+  const d=h?openVault(h):null;
+  if(d&&d.org)return showOrga(d);
+  if(d&&d.n)return showPerso(d);
+  if(h){$("err").textContent="Ce lien ne correspond à aucun participant. Vérifie ton code.";$("fb").open=true}
+  show("vCode");
+  if(location.protocol==="file:"||!/claude/.test(location.hostname)){$("fb").open=true;$("fb").querySelector("summary").textContent="Saisis ton code secret";document.querySelector("#vCode .hint").textContent="Saisis le code secret qui t'a été envoyé pour ouvrir ton tirage."}
+}
+function showPerso(d){
+  me=d;show("vPerso");$("card").hidden=true;
+  $("hello").textContent=`Joyeux Noël, ${d.n} !`;
+  $("drawBtn").disabled=false;$("drawBtn").textContent="Lancer mon tirage";
+  $("sure").innerHTML=`Tu es bien <b>${esc(d.n)}</b> ? Sinon, ferme cette page et préviens Harold.`;
+}
+function showOrga(d){
+  show("vOrga");
+  $("links").innerHTML=d.links.map(([n,c],i)=>`<div class="lk"><b>${esc(n)}</b><button class="btn ghost" data-i="${i}">Copier le message</button><code>${esc(BASE+"#"+c)}</code></div>`).join("");
+  $("links").onclick=async e=>{
+    const b=e.target.closest("button");if(!b)return;const [n,c]=d.links[+b.dataset.i];
+    const msg=`Coucou ${n} ! C'est l'heure du tirage au sort de Noël. Ouvre ton lien personnel et lance ton tirage pour découvrir les 2 personnes à qui tu offriras un cadeau (entre 30 et 40 € par personne) : ${BASE}#${c}\nSi le lien ne s'ouvre pas directement, ton code secret est : ${c}\nNe le partage avec personne !`;
+    try{await navigator.clipboard.writeText(msg);$("copied").textContent=`Message pour ${n} copié.`}catch(err){$("copied").textContent="Copie impossible ici : sélectionne le lien à la main."}
+  };
+  const recv={};NAMES.forEach(n=>recv[n]=[]);
+  NAMES.forEach(g=>d.assign[g].forEach(r=>recv[r].push(g)));
+  $("recapBody").innerHTML=NAMES.map(g=>`<tr><td><b>${esc(g)}</b></td><td>${esc(d.assign[g][0])}</td><td>${esc(d.assign[g][1])}</td><td>${esc(recv[g].join(" et "))}</td></tr>`).join("");
+  $("copyBtn").onclick=async()=>{
+    const txt="Tirage de Noël (budget 30-40 € par personne)\n"+NAMES.map(g=>`${g} offre à ${d.assign[g].join(" et ")}`).join("\n");
+    try{await navigator.clipboard.writeText(txt);$("note").textContent="Résultats copiés."}catch(e){$("note").textContent="Copie impossible ici : sélectionne le tableau à la main."}
+  };
+}
+$("codeForm").addEventListener("submit",e=>{
+  e.preventDefault();const c=$("code").value.trim().toLowerCase();const d=openVault(c);
+  if(!d){$("err").textContent="Code inconnu. Vérifie l'orthographe (par exemple sapin-1234).";return}
+  $("err").textContent="";
+  try{location.hash=c}catch(x){}
+  d.org?showOrga(d):showPerso(d);
+});
+addEventListener("hashchange",route);
+$("drawBtn").addEventListener("click",()=>{
+  if(busy||!me)return;busy=true;$("card").hidden=true;$("drawBtn").disabled=true;
+  $("status").textContent="La main plonge dans la hotte…";
+  shake(reduce?50:1400,()=>{
+    launch(me.t);
+    setTimeout(()=>{
+      $("cGiver").textContent=me.n;
+      $("cGifts").innerHTML=me.t.map(t=>`<div class="gift">${giftSvg(COLORS[NAMES.indexOf(t)])}${esc(t)}</div>`).join("");
+      $("card").hidden=false;$("status").textContent="";$("hideBtn").focus({preventScroll:true});
+    },reduce?50:1100);
+  });
+});
+$("hideBtn").addEventListener("click",()=>{
+  $("card").hidden=true;busy=false;
+  balls.forEach(b=>{if(b.mode==="fly")b.mode="return"});
+  $("drawBtn").disabled=false;$("drawBtn").textContent="Revoir mon tirage";
+});
+
+/* ---------- la hotte (canvas) ---------- */
+const cv=$("sack"),ctx=cv.getContext("2d");
+let W=0,H=0,dpr=1,geo=null,shakeT=0,shakeDur=0,shakeCb=null;
+const balls=NAMES.map((n,i)=>({n,c:COLORS[i],x:0,y:0,vx:(Math.random()-.5)*2,vy:0,s:1,mode:"in",tx:0,ty:0}));
+function resize(){
+  const r=cv.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;
+  cv.width=W*dpr;cv.height=H*dpr;
+  const sw=Math.min(W*.86,460),sx=(W-sw)/2,top=H*.42,bot=H-16;
+  geo={sw,sx,top,bot,r:Math.max(24,Math.min(40,sw/9.5))};
+  balls.forEach((b,i)=>{if(!b.x){b.x=sx+geo.r+((i*97)%(sw-2*geo.r));b.y=top+geo.r+(i%3)*geo.r}});
+}
+const ro=new ResizeObserver(resize);ro.observe($("stage"));
+function shake(ms,cb){shakeT=performance.now();shakeDur=ms;shakeCb=cb}
+function launch(targets){
+  targets.forEach((t,k)=>{const b=balls.find(x=>x.n===t);b.mode="fly";b.tx=W/2+(k?1:-1)*Math.min(W*.22,120);b.ty=H*.17;b.vx=b.vy=0});
+}
+function sackPath(off){
+  const {sw,sx,top,bot}=geo,x0=sx+off;
+  ctx.beginPath();
+  ctx.moveTo(x0+sw*.08,top);
+  ctx.bezierCurveTo(x0-sw*.12,top+(bot-top)*.45,x0-sw*.02,bot,x0+sw*.5,bot);
+  ctx.bezierCurveTo(x0+sw*1.02,bot,x0+sw*1.12,top+(bot-top)*.45,x0+sw*.92,top);
+  ctx.closePath();
+}
+function drawBall(b){
+  const r=geo.r*b.s;
+  ctx.save();ctx.translate(b.x,b.y);
+  ctx.fillStyle="#d9b44a";ctx.fillRect(-r*.22,-r-r*.22,r*.44,r*.3);
+  ctx.strokeStyle="#d9b44a";ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,-r-r*.3,r*.12,0,Math.PI*2);ctx.stroke();
+  const g=ctx.createRadialGradient(-r*.35,-r*.4,r*.1,0,0,r);g.addColorStop(0,"#fff");g.addColorStop(.18,b.c[0]);g.addColorStop(1,b.c[1]);
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+  if(b.mode==="fly"){ctx.strokeStyle="rgba(241,194,75,.9)";ctx.lineWidth=3;ctx.stroke()}
+  ctx.fillStyle=b.c[2];ctx.font=`800 ${Math.max(11,Math.min(15,r*.36))*b.s/ (b.s>1?1.1:1)}px Nunito,sans-serif`;
+  ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(b.n,0,r*.08);
+  ctx.restore();
+}
+function step(now){
+  if(!geo){requestAnimationFrame(step);return}
+  const {sw,sx,top,bot}=geo,R=geo.r;
+  let off=0;
+  if(shakeDur){const p=(now-shakeT)/shakeDur;
+    if(p<1){off=Math.sin(p*40)*10*(1-p);if(Math.random()<.35)balls.forEach(b=>{if(b.mode==="in"){b.vx+=(Math.random()-.5)*6;b.vy-=Math.random()*7}})}
+    else{shakeDur=0;const cb=shakeCb;shakeCb=null;cb&&cb()}}
+  // physique
+  balls.forEach(b=>{
+    if(b.mode==="fly"){b.x+=(b.tx-b.x)*.08;b.y+=(b.ty-b.y)*.08;b.s+=(1.45-b.s)*.08;return}
+    if(b.mode==="return"){b.x+=(W/2-b.x)*.1;b.y+=(top-R-b.y)*.1;b.s+=(1-b.s)*.1;if(Math.abs(b.y-(top-R))<4){b.mode="in";b.vy=2;b.vx=(Math.random()-.5)*4}return}
+    b.vy+=.45;b.vx*=.99;b.x+=b.vx;b.y+=b.vy;
+    const L=sx+off+R+sw*.04,Rr=sx+off+sw-R-sw*.04,B=bot-R-6;
+    if(b.x<L){b.x=L;b.vx=Math.abs(b.vx)*.6}
+    if(b.x>Rr){b.x=Rr;b.vx=-Math.abs(b.vx)*.6}
+    if(b.y>B){b.y=B;b.vy=-Math.abs(b.vy)*.45;b.vx*=.92}
+    if(b.y<top-R*1.4){b.y=top-R*1.4;b.vy=Math.abs(b.vy)}
+  });
+  for(let i=0;i<balls.length;i++)for(let j=i+1;j<balls.length;j++){
+    const a=balls[i],c=balls[j];if(a.mode!=="in"||c.mode!=="in")continue;
+    const dx=c.x-a.x,dy=c.y-a.y,d=Math.hypot(dx,dy)||1,m=R*2;
+    if(d<m){const o=(m-d)/2,nx=dx/d,ny=dy/d;a.x-=nx*o;a.y-=ny*o;c.x+=nx*o;c.y+=ny*o;
+      const rv=(c.vx-a.vx)*nx+(c.vy-a.vy)*ny;if(rv<0){const imp=-rv*.8;a.vx-=nx*imp/2;a.vy-=ny*imp/2;c.vx+=nx*imp/2;c.vy+=ny*imp/2}}
+  }
+  // dessin
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
+  ctx.fillStyle="rgba(0,0,0,.28)";ctx.beginPath();ctx.ellipse(W/2,bot+4,sw*.5,12,0,0,Math.PI*2);ctx.fill();
+  // fond de la hotte (intérieur)
+  ctx.fillStyle="#4a0a12";ctx.beginPath();ctx.ellipse(W/2+off,top,sw*.42,R*.7,0,0,Math.PI*2);ctx.fill();
+  // boules dans la hotte, découpées par la forme
+  // velours de la hotte
+  ctx.save();sackPath(off);
+  const sg=ctx.createLinearGradient(sx,top,sx+sw,bot);sg.addColorStop(0,"#d62838");sg.addColorStop(.55,"#a81624");sg.addColorStop(1,"#6e0a16");
+  ctx.fillStyle=sg;ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,.12)";ctx.lineWidth=2;ctx.stroke();ctx.restore();
+  // boules visibles à l'intérieur, puis un voile de velours par-dessus
+  ctx.save();ctx.beginPath();ctx.rect(0,0,W,top);sackPath(off);ctx.clip();
+  balls.filter(b=>b.mode==="in").forEach(drawBall);
+  sackPath(off);ctx.fillStyle="rgba(120,10,24,.28)";ctx.fill();ctx.restore();
+  // bord en fourrure
+  ctx.fillStyle="#fbf7ee";
+  for(let k=0;k<=14;k++){const x=sx+off+sw*.06+k*(sw*.88/14);ctx.beginPath();ctx.arc(x,top+Math.sin(k*1.7)*2,R*.38,0,Math.PI*2);ctx.fill()}
+  // corde dorée + étiquette
+  ctx.strokeStyle="#f1c24b";ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(sx+off+sw*.2,top+R*.5);ctx.quadraticCurveTo(W/2+off,top+R*1.3,sx+off+sw*.8,top+R*.5);ctx.stroke();
+  ctx.save();ctx.translate(W/2+off,top+(bot-top)*.55);ctx.rotate(-.06);
+  ctx.fillStyle="#fffaf0";ctx.beginPath();ctx.roundRect(-sw*.2,-22,sw*.4,44,8);ctx.fill();
+  ctx.fillStyle="#8e1220";ctx.font=`700 ${Math.max(18,Math.min(28,sw/16))}px "Mountains of Christmas",Georgia,serif`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("Noël en famille",0,2);ctx.restore();
+  // étoiles houx
+  [[sx+off+sw*.12,top+(bot-top)*.3],[sx+off+sw*.86,top+(bot-top)*.72]].forEach(([x,y])=>{ctx.fillStyle="#1f7a48";[-1,1].forEach(s=>{ctx.beginPath();ctx.ellipse(x+s*11,y,13,6,s*.5,0,Math.PI*2);ctx.fill()});ctx.fillStyle="#e23b4a";[[0,-3],[-5,3],[5,3]].forEach(([a,c])=>{ctx.beginPath();ctx.arc(x+a,y+c,4,0,Math.PI*2);ctx.fill()})});
+  // boules en vol, devant tout
+  balls.filter(b=>b.mode!=="in").forEach(b=>{if(b.mode==="fly"){ctx.save();ctx.globalAlpha=.25;ctx.fillStyle="#f1c24b";ctx.beginPath();ctx.arc(b.x,b.y,geo.r*b.s*1.35,0,Math.PI*2);ctx.fill();ctx.restore()}drawBall(b)});
+  requestAnimationFrame(step);
+}
+requestAnimationFrame(step);
+
+/* ---------- neige ---------- */
+const sn=$("snow"),sx2=sn.getContext("2d");let flakes=[];
+function sizeSnow(){sn.width=innerWidth;sn.height=innerHeight;flakes=Array.from({length:Math.min(110,innerWidth/10)},()=>({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:1+Math.random()*2.6,v:.3+Math.random()*.9,w:Math.random()*6}))}
+sizeSnow();addEventListener("resize",sizeSnow);
+function snow(t){
+  sx2.clearRect(0,0,sn.width,sn.height);sx2.fillStyle="rgba(255,255,255,.8)";
+  flakes.forEach(f=>{f.y+=f.v;f.x+=Math.sin(t/1200+f.w)*.3;if(f.y>sn.height+5){f.y=-5;f.x=Math.random()*sn.width}sx2.beginPath();sx2.arc(f.x,f.y,f.r,0,Math.PI*2);sx2.fill()});
+  if(!reduce)requestAnimationFrame(snow);
+}
+requestAnimationFrame(snow);
+
+$("plist").innerHTML=NAMES.map(n=>`<span>${esc(n)}</span>`).join("");
+$("pBtn").addEventListener("click",()=>{const o=$("plist").hidden;$("plist").hidden=!o;$("pBtn").setAttribute("aria-expanded",o)});
+route();
+}
+</script>
+</body>
+</html>
